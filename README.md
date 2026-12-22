@@ -4,6 +4,7 @@ Plugins for [Paseo](https://paseo.sh). One folder per plugin, each self-containe
 
 | Plugin                            | ID             | What it does                                                                                              |
 | --------------------------------- | -------------- | --------------------------------------------------------------------------------------------------------- |
+| [`secrets/`](secrets)             | `secrets`      | Agents ask for API keys and passwords through a masked box. The value goes to a file that deletes itself after N minutes; it never enters the chat. |
 | [`video-embeds/`](video-embeds)   | `video-embeds` | Renders `![clip](/path.mp4)` in assistant messages as an inline video player — mp4, webm, mov, with audio. Mobile shows a placeholder card. |
 
 ## Install
