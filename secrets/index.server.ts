@@ -18,6 +18,6 @@ export default function contribute(server: PluginServerContext) {
     send();
     return watchPending(send);
   });
-  server.handle(answerSecretRpc, ({ id, value }) => ({ ok: answerSecret(id, value) }));
+  server.handle(answerSecretRpc, async ({ id, value }) => ({ ok: await answerSecret(id, value) }));
   return wipeSecrets;
 }
