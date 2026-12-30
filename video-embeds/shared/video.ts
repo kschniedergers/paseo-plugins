@@ -5,21 +5,55 @@ export const VIDEO_EMBED_KIND = "video-embed";
 
 export const VIDEO_MIME_BY_EXTENSION: Record<string, string> = {
   ".mp4": "video/mp4",
+  ".m4v": "video/mp4",
   ".mov": "video/quicktime",
   ".webm": "video/webm",
 };
 
-// The whole file travels through plugin RPC as base64, so keep the same cap
-// Paseo's built-in image previews use.
-export const MAX_VIDEO_BYTES = 30 * 1024 * 1024;
+// 4 MiB binary RPC chunks stay well below Paseo's 32 MiB relay WebSocket cap
+// and avoid the 33% base64 wire overhead.
+export const RPC_CHUNK_BYTES = 4 * 1024 * 1024;
 
-export const readVideoRpc = defineRpc({
-  name: "video.read",
-  input: z.object({ path: z.string(), cwd: z.string().optional() }),
+// Fallback limits only apply when Tailscale HTTP Range streaming is unreachable
+// (e.g. over Relay). Direct HTTP Range streaming has no size limit.
+export const MAX_WEB_RPC_FALLBACK_BYTES = 512 * 1024 * 1024;
+export const MAX_MOBILE_RPC_FALLBACK_BYTES = 64 * 1024 * 1024;
+
+export const prepareVideoRpc = defineRpc({
+  name: "video.prepare",
+  input: z.object({
+    path: z.string(),
+    cwd: z.string().optional(),
+    label: z.string().optional(),
+  }),
   output: z.discriminatedUnion("ok", [
-    z.object({ ok: z.literal(true), base64: z.string(), mime: z.string() }),
-    z.object({ ok: z.literal(false), reason: z.enum(["too_large", "not_video", "unreadable"]) }),
+    z.object({
+      ok: z.literal(true),
+      token: z.string(),
+      mime: z.string(),
+      size: z.number(),
+      fileName: z.string(),
+      streamUrl: z.string().nullable(),
+      playUrl: z.string().nullable(),
+      streamOrigin: z.string().nullable(),
+      chunkSize: z.number(),
+    }),
+    z.object({
+      ok: z.literal(false),
+      reason: z.enum(["not_video", "unreadable"]),
+    }),
   ]),
+});
+
+export const readVideoChunkRpc = defineRpc({
+  name: "video.chunk",
+  input: z.object({
+    path: z.string(),
+    cwd: z.string().optional(),
+    offset: z.number().int().min(0),
+    length: z.number().int().min(1).max(RPC_CHUNK_BYTES),
+  }),
+  output: z.instanceof(Uint8Array),
 });
 
 const segmentSchema = z.discriminatedUnion("kind", [
@@ -33,10 +67,9 @@ export type VideoEmbedData = z.output<typeof videoEmbedSchema>;
 export type VideoEmbedSegment = VideoEmbedData["segments"][number];
 
 const MARKDOWN_IMAGE_PATTERN = /!\[([^\]]*)]\((<[^>]+>|[^)\n]+)\)/g;
-const VIDEO_EXTENSION_PATTERN = /\.(mp4|webm|mov)$/i;
+const VIDEO_EXTENSION_PATTERN = /\.(mp4|m4v|webm|mov)$/i;
 
 function imageSource(token: string): string {
-  // Drop an optional markdown title: ![alt](path "title")
   const withoutTitle = /^(.*?)(?:\s+(['"]).*?\2)?$/.exec(token.trim());
   let source = withoutTitle?.[1]?.trim() ?? token.trim();
   if (source.startsWith("<") && source.endsWith(">")) {
@@ -83,4 +116,21 @@ export function parseVideoSegments(text: string): VideoEmbedSegment[] | undefine
     segments.push({ kind: "text", text: trailing });
   }
   return segments;
+}
+
+export function formatBytes(bytes: number): string {
+  if (!Number.isFinite(bytes) || bytes < 0) {
+    return "0 B";
+  }
+  if (bytes < 1024) {
+    return `${Math.round(bytes)} B`;
+  }
+  const units = ["KB", "MB", "GB", "TB"];
+  let value = bytes / 1024;
+  let unitIndex = 0;
+  while (value >= 1024 && unitIndex < units.length - 1) {
+    value /= 1024;
+    unitIndex += 1;
+  }
+  return `${value >= 100 ? value.toFixed(0) : value.toFixed(1)} ${units[unitIndex]}`;
 }
