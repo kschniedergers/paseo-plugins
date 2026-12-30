@@ -1,5 +1,5 @@
 import type { PluginClientContext } from "@getpaseo/plugin/client";
-import { VideoEmbed } from "./client/video-embed";
+import { VideoEmbed, VideoFilePanel } from "./client/video-embed";
 import { parseVideoSegments, VIDEO_EMBED_KIND, videoEmbedSchema } from "./shared/video";
 
 export default function contribute(client: PluginClientContext) {
@@ -22,5 +22,16 @@ export default function contribute(client: PluginClientContext) {
     schema: videoEmbedSchema,
     Component: VideoEmbed,
   });
+  if (typeof client.addFilePanel === "function") {
+    client.addFilePanel({
+      id: "video-file-preview",
+      title: "Video",
+      icon: "film",
+      files: {
+        extensions: ["mp4", "m4v", "webm", "mov"],
+      },
+      Component: VideoFilePanel,
+    });
+  }
   return () => {};
 }
