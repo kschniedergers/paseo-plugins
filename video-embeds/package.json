@@ -2,14 +2,14 @@
   "name": "video-embeds",
   "private": true,
   "version": "0.1.0",
-  "description": "Renders ![clip](/path.mp4) in assistant messages as an inline video player. Desktop and web playback; iOS/Android show a placeholder card.",
+  "description": "Renders ![clip](/path.mp4) in assistant messages as an inline video player on desktop, web, iOS, and Android.",
   "license": "MIT",
   "scripts": {
     "typecheck": "tsc --noEmit",
     "test": "vitest run"
   },
   "devDependencies": {
-    "@getpaseo/plugin": "0.8.0",
+    "@getpaseo/plugin": "^0.21.2",
     "@tanstack/react-query": "^5.90.11",
     "@types/node": "^22.0.0",
     "@types/react": "~19.2.0",

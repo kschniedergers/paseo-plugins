@@ -13,9 +13,10 @@ Here is the recording of the checkout flow:
 
 Rules that make it actually play:
 
-- Use an absolute path (`~` is fine). Paths relative to your working directory also resolve.
-- Keep the file under 30 MB, or the embed shows "Video preview unavailable." Re-encode large captures first: `ffmpeg -i in.mov -c:v libx264 -crf 28 -pix_fmt yuv420p -c:a aac out.mp4`
+- Use an absolute path (`~` is fine) and make sure the file already exists before sending. Paths relative to your working directory also resolve. Files outside your workspace (for example `~/.local/state/...` or `/tmp`) play only through that exact absolute/`~/` path written in your own reply within the last 2,000 timeline entries (`10 × 200`); user messages and tool output do not count.
+- Never reuse a filename that already failed once in the current app session — the client caches `(hostId, agentId, cwd, path)` results forever with no retry. Copy/rename it to a new filename or ask the user to reload the app.
+- Keep the file under 30 MiB (`31,457,280` bytes; `<= 28 MiB` recommended headroom), or the embed shows "Video preview unavailable." Re-encode large captures first: `ffmpeg -i in.mov -c:v libx264 -crf 28 -pix_fmt yuv420p -c:a aac out.mp4`
 - The file must really be mp4/webm/mov (the daemon checks the header). Audio tracks are kept.
-- Don't put images and videos in the same message — a message that mixes them falls back to image rendering. Send images in a separate message.
-- Text around the video renders as plain text in that message, so keep it to a short sentence and put formatted content (lists, code, tables) in a separate message.
-- Playback works in the desktop and web apps; iOS/Android show a placeholder card with the file name.
+- Send 1 video per standalone message (max 4; only the first unique video auto-loads). Don't put images and videos in the same message — a message that mixes them falls back to image rendering. Send images in a separate message.
+- Text around the video renders with Paseo Markdown when supported (falling back to plain text on older apps).
+- Playback works in the desktop, web, iOS, and Android apps (older mobile apps without `HtmlFrame` show a placeholder card).

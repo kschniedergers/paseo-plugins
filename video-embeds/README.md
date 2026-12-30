@@ -1,11 +1,8 @@
 # video-embeds
 
-> **Not for mobile.** Plugins can't ship native video playback, so iOS and Android show a
-> placeholder card with the file name instead of a player. Desktop and browser get the real thing.
-
 Renders `![clip](/path/to/file.mp4)` in assistant messages as an inline video player with
-controls — mp4, webm, and mov. Agents can show you a screen recording or demo clip in the chat
-instead of leaving a file path.
+controls — mp4, webm, and mov — across desktop, web, iOS, and Android (`HtmlFrame` on mobile).
+Agents can show you a screen recording or demo clip in the chat instead of leaving a file path.
 
 ![Inline player in a Paseo chat](images/inline-player.png)
 
@@ -38,15 +35,25 @@ Or drop one line into your global agent instructions (for example `~/.claude/CLA
   them into prose and video segments. Messages that also embed non-video images are left to the
   host, because a transformer can only replace a whole item with plugin items.
 - The renderer fetches bytes over plugin RPC. The daemon-side handler reads the file, resolves
-  relative paths against the agent's working directory, expands `~`, enforces a 30 MB cap, and
-  checks the container's magic bytes. Failures render as "Video preview unavailable."
-- Audio tracks play. Prose inside a transformed message renders as plain text.
+  relative paths against the agent's working directory, expands `~`, enforces a 30 MiB
+  (`31,457,280` bytes) cap, and checks the container's magic bytes. It reads files inside the
+  agent's workspace/project roots, plus any absolute or `~/` path that agent's own
+  `assistant_message` embedded (checked against its last 2,000 timeline entries; user messages
+  and tool output do not count). Failures render as "Video preview unavailable."
+- The client caches each `(hostId, agentId, cwd, path)` lookup forever (`staleTime: Infinity`,
+  `retry: false`), so a path that failed once stays unavailable until re-embedded under a new
+  filename or the app is reloaded.
+- Audio tracks play. Prose inside a transformed message renders with Paseo Markdown when supported,
+  falling back to plain text on older apps.
 
 ## Limits
 
-- Playback is web and desktop only. Plugins cannot ship native modules, so iOS and Android show a
-  labeled placeholder card instead of a player.
-- Files over 30 MB are refused; re-encode first:
+- Mobile playback requires a Paseo mobile app release that includes `HtmlFrame`; older mobile apps
+  show a placeholder card asking to update.
+- At most 4 video embeds per message; only the first unique video auto-loads (others wait behind a
+  `Load video` button).
+- Files over 30 MiB (`31,457,280` bytes; `<= 28 MiB` recommended headroom) are refused; re-encode
+  first:
   `ffmpeg -i in.mov -c:v libx264 -crf 28 -pix_fmt yuv420p -c:a aac out.mp4`
 
 ## Develop
